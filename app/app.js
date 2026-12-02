@@ -1,6 +1,7 @@
 'use strict';
 
-const LESSON_SIZE = 10;
+const LESSON_SIZE = 4;
+const OPTION_COUNT = 4; // the answer plus 3 distractors, trimmed from the dataset's 5
 const NEW_PER_LESSON = 2;
 const LEARNED_AT = 5; // correct answers in a row before a sentence is learned and stops coming back
 const SAVE_DELAY_MS = 400;
@@ -168,7 +169,7 @@ function recordAnswer(dir, id, correct, now = Date.now()) {
   countReviewToday(now);
 }
 
-// Up to 8 due reviews (most overdue first), new sentences for the rest of the 10 slots,
+// Up to 2 due reviews (most overdue first), new sentences for the rest of the 4 slots,
 // then more reviews if new sentences run out. No two items share an answer.
 function buildLesson(items, progress, now = Date.now()) {
   const due = items
@@ -200,6 +201,13 @@ function shuffle(list) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+
+// The answer plus the first distractors in dataset order (already shuffled), so each sentence
+// always shows the same words.
+function lessonOptions(item) {
+  let distractors = OPTION_COUNT - 1;
+  return item.options.filter((text) => text === item.answer || distractors-- > 0);
 }
 
 // Only sentences still in the dataset count; a rebuild can drop ids that have saved progress.
@@ -412,7 +420,9 @@ function startLesson() {
   }
   const items = buildLesson(activeItems(dir), state.progress[dir]);
   if (items.length === 0) return;
-  state.lesson = { dir, items, index: 0, answered: false, results: [] };
+  // items is a queue: a wrong answer appends the sentence again until it is answered right.
+  // Only the first try counts towards progress and the score (firstTry, by id).
+  state.lesson = { dir, items, index: 0, answered: false, results: [], firstTry: new Map() };
   show('quiz');
   renderProgress();
   renderQuestion();
@@ -449,7 +459,9 @@ function renderQuestion() {
   renderTally(dir, item);
   $('source').hidden = true;
 
-  $('options').replaceChildren(...item.options.map((text, i) => {
+  const options = lessonOptions(item);
+  state.lesson.options = options;
+  $('options').replaceChildren(...options.map((text, i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'option';
@@ -470,13 +482,23 @@ function answer(choiceIndex) {
   lesson.answered = true;
 
   const item = lesson.items[lesson.index];
-  const choice = item.options[choiceIndex];
+  const choice = lesson.options[choiceIndex];
+  if (choice === undefined) {
+    lesson.answered = false;
+    return;
+  }
   const correct = choice === item.answer;
-  recordAnswer(lesson.dir, item.id, correct);
-  lesson.results[lesson.index] = { item, choice, correct };
+  const result = { item, choice, correct };
+  // Repeats are practice: the schedule already has the first try.
+  if (!lesson.firstTry.has(item.id)) {
+    recordAnswer(lesson.dir, item.id, correct);
+    lesson.firstTry.set(item.id, result);
+  }
+  lesson.results[lesson.index] = result;
+  if (!correct) lesson.items.push(item);
 
   for (const btn of $('options').children) {
-    const text = item.options[Number(btn.dataset.index)];
+    const text = lesson.options[Number(btn.dataset.index)];
     btn.classList.add('is-locked');
     btn.setAttribute('aria-disabled', 'true');
     if (text === item.answer) markOption(btn, 'is-correct', '✓', 'correct answer');
@@ -546,7 +568,7 @@ function nextQuestion() {
 }
 
 function finishLesson() {
-  const { results } = state.lesson;
+  const results = [...state.lesson.firstTry.values()];
   markLessonDone();
   store.flush();
 
@@ -602,13 +624,17 @@ async function excludeCurrent() {
 
   state.excluded[lesson.dir][item.id] = { target: item.target, hint: item.hint, at: Date.now() };
   saveExcluded();
-  lesson.items.splice(lesson.index, 1);
-  lesson.results.splice(lesson.index, 1);
+  // Drop every copy of the sentence, including earlier tries and queued repeats.
+  const keep = lesson.items.map((it) => it.id !== item.id);
+  lesson.index = keep.slice(0, lesson.index).filter(Boolean).length;
+  lesson.items = lesson.items.filter((_, i) => keep[i]);
+  lesson.results = lesson.results.filter((_, i) => keep[i]);
+  lesson.firstTry.delete(item.id);
 
   if (lesson.index < lesson.items.length) {
     renderProgress();
     renderQuestion();
-  } else if (lesson.results.some(Boolean)) {
+  } else if (lesson.firstTry.size > 0) {
     finishLesson();
   } else {
     quitLesson();
@@ -938,7 +964,7 @@ function bindEvents() {
 
   document.addEventListener('keydown', (e) => {
     if ($('screen-quiz').hidden || !state.lesson || $('confirm').open || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!state.lesson.answered && /^[1-5]$/.test(e.key)) {
+    if (!state.lesson.answered && /^[1-4]$/.test(e.key)) {
       answer(Number(e.key) - 1);
     } else if (state.lesson.answered && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();

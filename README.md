@@ -8,7 +8,7 @@ It's a static, offline-capable web app (PWA) with no framework, no build step an
 
 ## How it plays
 
-- **Lessons:** each lesson has 10 sentences: up to 8 due reviews (most overdue first) and at least 2 new ones. When fewer reviews are due, new sentences fill the rest.
+- **Lessons:** each lesson has 4 sentences with 4 words to pick from: up to 2 due reviews (most overdue first) and at least 2 new ones. When fewer reviews are due, new sentences fill the rest. A sentence answered wrong is asked again at the end of the lesson until it's right; only the first try counts.
 - **Spacing:** a correct answer adds 1 to the sentence's counter, and the sentence comes back after that many calendar days (1, 2, 3…). A wrong answer resets the counter to 0, and the sentence is due again in the next lesson.
 - **Order:** new sentences are introduced from easiest to hardest.
 - **Your data:** progress lives in `localStorage` on the device. Use Settings to export or import a JSON backup.
