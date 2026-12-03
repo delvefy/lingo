@@ -3,7 +3,7 @@
 const LESSON_SIZE = 10;
 const OPTION_COUNT = 4; // the answer plus 3 distractors, trimmed from the dataset's 5
 const NEW_PER_LESSON = 2;
-const LEARNED_AT = 5; // correct answers in a row before a sentence is learned and stops coming back
+const LEARNED_AT = 4; // correct answers in a row before a sentence is learned and stops coming back
 const SAVE_DELAY_MS = 400;
 
 const DIRECTIONS = {
