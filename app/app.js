@@ -1,6 +1,6 @@
 'use strict';
 
-const LESSON_SIZE = 4;
+const LESSON_SIZE = 10;
 const OPTION_COUNT = 4; // the answer plus 3 distractors, trimmed from the dataset's 5
 const NEW_PER_LESSON = 2;
 const LEARNED_AT = 5; // correct answers in a row before a sentence is learned and stops coming back
@@ -169,7 +169,7 @@ function recordAnswer(dir, id, correct, now = Date.now()) {
   countReviewToday(now);
 }
 
-// Up to 2 due reviews (most overdue first), new sentences for the rest of the 4 slots,
+// Up to 8 due reviews (most overdue first), new sentences for the rest of the 10 slots,
 // then more reviews if new sentences run out. No two items share an answer.
 function buildLesson(items, progress, now = Date.now()) {
   const due = items
